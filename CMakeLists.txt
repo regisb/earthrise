@@ -1,0 +1,14 @@
+cmake_minimum_required(VERSION 3.15)
+project(earthrise C CXX) # indique les langages utilisés : C et C++
+
+set(CMAKE_C_STANDARD 11)
+
+# Inclusion de minifb comme sous-projet
+add_subdirectory(deps/minifb)
+
+# Exécutable (démo)
+add_executable(earthrise src/main.c)
+target_link_libraries(earthrise minifb)
+
+# Indiquer où trouver les headers
+target_include_directories(earthrise PRIVATE src)
