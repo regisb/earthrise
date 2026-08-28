@@ -1,4 +1,8 @@
 cmake_minimum_required(VERSION 3.15)
+
+# Génère build/compile_commands.json, utilisé par clangd (autocomplétion / linting)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 project(earthrise C CXX) # indique les langages utilisés : C et C++
 
 set(CMAKE_C_STANDARD 11)
