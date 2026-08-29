@@ -17,12 +17,14 @@
 #define STAR_COUNT 1000
 
 // sun
+#define SUN_RADIUS 50
+#define SUN_VY -1
 
 // earth
-#define EARTH_Y 560
-#define EARTH_RADIUS 200
+#define EARTH_Y 660
+#define EARTH_RADIUS 300
 #define EARTH_SHADOW_Y (EARTH_Y + 50)
-#define EARTH_SHADOW_RADIUS 220
+#define EARTH_SHADOW_RADIUS 320
 
 // moon
 #define MOON_VY 10
@@ -30,11 +32,13 @@
 #define MOON_COLOR MFB_RGB(10, 10, 10)
 
 // letterboxing
-// space odyssey as a 2.35:1 ratio
+// space odyssey has a 2.35:1 ratio
 // height = (1080 - 1920/2.35)*0.5
 #define LETTERBOXING_HEIGHT 131
 
 struct GameState {
+  bool sun_visible;
+  float sun_y;
   float moon_x;
   float moon_y;
   float earth_x;
@@ -138,6 +142,10 @@ void init(struct GameState *state) {
     state->stars_y[s] = rand() % WINDOW_HEIGHT;
   }
 
+  // sun
+  state->sun_visible = false;
+  state->sun_y = EARTH_Y - EARTH_RADIUS + SUN_RADIUS;
+
   // moon
   state->moon_x = WINDOW_WIDTH * 0.5;
   state->moon_y = WINDOW_HEIGHT + 200;
@@ -145,6 +153,16 @@ void init(struct GameState *state) {
 
 void update(struct GameState *state, double delta_t) {
   // starfield
+
+  // sun
+  if (state->moon_y - MOON_RADIUS >= EARTH_Y - EARTH_RADIUS) {
+    state->sun_visible = true;
+  } else {
+    state->sun_visible = false;
+  }
+  if (state->sun_visible) {
+    state->sun_y += delta_t * SUN_VY;
+  }
   // moon
   state->moon_y += delta_t * MOON_VY;
 }
@@ -157,6 +175,10 @@ void draw(struct GameState *state, uint32_t *buffer) {
               MFB_RGB(255, 255, 255));
   }
   // sun
+  if (state->sun_visible) {
+    draw_circle_fill(buffer, WINDOW_WIDTH / 2, state->sun_y, SUN_RADIUS,
+                     MFB_RGB(255, 255, 255));
+  }
   // earth
   draw_circle_fill(buffer, WINDOW_WIDTH / 2, EARTH_Y, EARTH_RADIUS,
                    MFB_RGB(0, 0, 255));
