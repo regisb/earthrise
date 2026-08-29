@@ -74,6 +74,7 @@ float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x,
 float interpolate(float val0, float val1, float w);
 float scalar(float x0, float y0, float x1, float y1);
 void set_pixel(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t color);
+float get_pixel_interpolated(float* image, uint32_t width, uint32_t height, float x, float y);
 void draw_rect_fill(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t color);
 void draw_circle(uint32_t* buffer, float cx, float cy, float r, uint32_t color);
 void draw_circle_fill(uint32_t* buffer, float cx, float cy, float r, uint32_t color);
@@ -237,16 +238,18 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     uint32_t y0 = MIN(MAX(state->moon_y - MOON_RADIUS, 0), WINDOW_HEIGHT);
     uint32_t y1 = MIN(MAX(state->moon_y + MOON_RADIUS, 0), WINDOW_HEIGHT);
 
-    float zoom = 5;
+    float zoom = 4;
+    float darkness = 3.;
     for (uint32_t x = x0; x < x1; x++) {
         for (uint32_t y = y0; y < y1; y++) {
             if (pow(x - state->moon_x, 2) + pow(y - state->moon_y, 2) < pow(MOON_RADIUS, 2)) {
-                uint32_t dx = (uint32_t)((x - x0) * 1. / zoom);
-                uint32_t dy = (uint32_t)((y - y0) * 1. / zoom);
-                float value = state->perlin_noise[WINDOW_WIDTH * dy + dx];  // in [-1, 1]
+                float dx = (x - x0) * 1. / zoom;
+                float dy = (y - y0) * 1. / zoom;
+
+                float value = get_pixel_interpolated(state->perlin_noise, WINDOW_WIDTH, WINDOW_HEIGHT, dx, dy);  // in [-1, 1]
 
                 // set color in grey
-                uint32_t color = (uint32_t)((value + 1) * 128);
+                uint32_t color = (uint32_t)((value + 1) * 128 / darkness);
                 set_pixel(buffer, x, y, MFB_RGB(color, color, color));
             }
         }
@@ -321,6 +324,27 @@ void set_pixel(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t color) {
         // ignore out-of-bounds pixels
         buffer[y * WINDOW_WIDTH + x] = color;
     }
+}
+
+float get_pixel_interpolated(float* image, uint32_t width, uint32_t height, float x, float y) {
+    // Linear interpolation
+    uint32_t x0 = floor(x);
+    uint32_t x1 = x0 + 1;
+    uint32_t y0 = floor(y);
+    uint32_t y1 = y0 + 1;
+
+    float val00 = image[y0 * width + x0];
+    float val10 = x1 < width ? image[y0 * width + x1] : val00;
+    float val01 = y1 < height ? image[y1 * width + x0] : val00;
+    float val11 = x1 < width && y1 < height ? image[y1 * width + x1] : val00;
+
+    // top line
+    float val0 = ((x1 - x) * val00 + (x - x0) * val10) * 0.5;
+    // bottom line
+    float val1 = ((x1 - x) * val01 + (x - x0) * val11) * 0.5;
+    // final value
+    float val = ((y1 - y) * val0 + (y - y0) * val1) * 0.5;
+    return val;
 }
 
 void draw_rect_fill(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t color) {
