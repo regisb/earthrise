@@ -4,20 +4,64 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <sys/types.h>
 
-#define WINDOW_WIDTH 800
-#define WINDOW_HEIGHT 600
+#define FPS 60
+#define WINDOW_WIDTH 1920
+#define WINDOW_HEIGHT 1080
+#define MIN(x, y) ((x < y) ? x : y)
+#define MAX(x, y) ((x > y) ? x : y)
 
+// starfield
+#define STAR_COUNT 1000
+
+// moon
+#define MOON_VY 10
+#define MOON_RADIUS 1200
+#define MOON_COLOR MFB_RGB(10, 10, 10)
+
+// letterboxing
+// space odyssey as a 2.35:1 ratio
+// height = (1080 - 1920/2.35)*0.5
+#define LETTERBOXING_HEIGHT 131
+
+struct GameState {
+  float moon_x;
+  float moon_y;
+  float earth_x;
+  float earth_y;
+  uint32_t stars_x[STAR_COUNT];
+  uint32_t stars_y[STAR_COUNT];
+};
+
+// utils
 void log_info(char *msg);
 void log_error(char *msg);
-void draw(uint32_t *buffer);
+
+// game state
+void init(struct GameState *state);
+void update(struct GameState *state, double delta_t);
+
+// draw
+void draw(struct GameState *state, uint32_t *buffer);
 void set_pixel(uint32_t *buffer, uint32_t x, uint32_t y, uint32_t color);
+void draw_rect_fill(uint32_t *buffer, uint32_t x, uint32_t y, uint32_t width,
+                    uint32_t height, uint32_t color);
 void draw_circle(uint32_t *buffer, float cx, float cy, float r, uint32_t color);
+void draw_circle_fill(uint32_t *buffer, float cx, float cy, float r,
+                      uint32_t color);
 
 int main() {
+  // Init game state
+  struct GameState state = {};
+  init(&state);
+  float speed = 1.0; // note that the speed can be negative
+
   // Init window
   struct mfb_window *window =
-      mfb_open_ex("earthrise", WINDOW_WIDTH, WINDOW_HEIGHT, MFB_WF_RESIZABLE);
+      mfb_open_ex("earthrise", WINDOW_WIDTH, WINDOW_HEIGHT,
+                  MFB_WF_RESIZABLE | MFB_WF_FULLSCREEN);
   if (!window) {
     log_error("Can't create window");
     return 1;
@@ -26,9 +70,27 @@ int main() {
   uint32_t buffer[WINDOW_WIDTH * WINDOW_HEIGHT] = {0};
 
   // Infinite loop
+  mfb_set_target_fps(FPS);
+  struct mfb_timer *timer = mfb_timer_create();
   while (mfb_wait_sync(window)) {
-    // Update buffer
-    draw(buffer);
+    // get controls
+    const uint8_t *key_buffer = mfb_get_key_buffer(window);
+
+    // TODO this should really be part of update()
+    if (key_buffer[MFB_KB_KEY_DOWN]) {
+      speed -= 0.1;
+      printf("game speed decreased: %.1f\n", speed);
+    } else if (key_buffer[MFB_KB_KEY_UP]) {
+      speed += 0.1;
+      printf("game speed increased: %.1f\n", speed);
+    }
+
+    // Update game state
+    double delta_t = mfb_timer_delta(timer);
+    update(&state, delta_t * speed);
+
+    // Draw
+    draw(&state, buffer);
     // Update window
     int state = mfb_update_ex(window, buffer, WINDOW_WIDTH, WINDOW_HEIGHT);
     if (state == -1) {
@@ -40,23 +102,50 @@ int main() {
       return 1;
     }
   }
+  mfb_timer_destroy(timer);
   return 0;
 }
 
 void log_info(char *msg) { printf("INFO %s\n", msg); }
 void log_error(char *msg) { printf("ERROR %s\n", msg); }
 
-void draw(uint32_t *buffer) {
-  for (uint32_t x = 0; x < WINDOW_WIDTH; x++) {
-    for (uint32_t y = 0; y < WINDOW_HEIGHT; y++) {
-      // dégradé sympa
-      uint32_t value = (uint32_t)(256 * x * y / (WINDOW_HEIGHT * WINDOW_WIDTH));
-      set_pixel(buffer, x, y, MFB_RGB(255 - value, value, value));
-      // cercle
-      draw_circle(buffer, WINDOW_WIDTH * 0.5, WINDOW_HEIGHT * 0.5, 50.,
-                  MFB_RGB(150, 20, 70));
-    }
+void init(struct GameState *state) {
+  srand(0);
+
+  // starfield
+  for (int s = 0; s < STAR_COUNT; s++) {
+    state->stars_x[s] = rand() % WINDOW_WIDTH;
+    state->stars_y[s] = rand() % WINDOW_HEIGHT;
   }
+
+  // moon
+  state->moon_x = WINDOW_WIDTH * 0.5;
+  state->moon_y = WINDOW_HEIGHT + 200;
+}
+
+void update(struct GameState *state, double delta_t) {
+  // starfield
+  // moon
+  state->moon_y += delta_t * MOON_VY;
+}
+
+void draw(struct GameState *state, uint32_t *buffer) {
+  // starfield
+  draw_rect_fill(buffer, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, MFB_RGB(0, 0, 0));
+  for (uint32_t s = 0; s < STAR_COUNT; s++) {
+    set_pixel(buffer, state->stars_x[s], state->stars_y[s],
+              MFB_RGB(255, 255, 255));
+  }
+  // sun
+  // earth
+  // moon shadow
+  // moon
+  draw_circle_fill(buffer, state->moon_x, state->moon_y, MOON_RADIUS,
+                   MOON_COLOR);
+  // letterboxing
+  draw_rect_fill(buffer, 0, 0, WINDOW_WIDTH, LETTERBOXING_HEIGHT, 0);
+  draw_rect_fill(buffer, 0, WINDOW_HEIGHT - LETTERBOXING_HEIGHT, WINDOW_WIDTH,
+                 LETTERBOXING_HEIGHT, 0);
 }
 
 void set_pixel(uint32_t *buffer, uint32_t x, uint32_t y, uint32_t color) {
@@ -64,6 +153,15 @@ void set_pixel(uint32_t *buffer, uint32_t x, uint32_t y, uint32_t color) {
   if (x < WINDOW_WIDTH && y < WINDOW_HEIGHT) {
     // ignore out-of-bounds pixels
     buffer[y * WINDOW_WIDTH + x] = color;
+  }
+}
+
+void draw_rect_fill(uint32_t *buffer, uint32_t x, uint32_t y, uint32_t width,
+                    uint32_t height, uint32_t color) {
+  for (uint32_t dx = 0; dx < width; dx++) {
+    for (uint32_t dy = 0; dy < height; dy++) {
+      set_pixel(buffer, x + dx, y + dy, color);
+    }
   }
 }
 
@@ -86,5 +184,20 @@ void draw_circle(uint32_t *buffer, float cx, float cy, float r,
 
     dy++;
     dx = sqrtf(r * r - dy * dy);
+  }
+}
+
+void draw_circle_fill(uint32_t *buffer, float cx, float cy, float r,
+                      uint32_t color) {
+  uint32_t x0 = MIN(MAX(cx - r, 0), WINDOW_WIDTH);
+  uint32_t x1 = MIN(MAX(cx + r, 0), WINDOW_WIDTH);
+  uint32_t y0 = MIN(MAX(cy - r, 0), WINDOW_HEIGHT);
+  uint32_t y1 = MIN(MAX(cy + r, 0), WINDOW_HEIGHT);
+  for (int x = x0; x <= x1; x++) {
+    for (int y = y0; y <= y1; y++) {
+      if (sqrtf(pow(x - cx, 2) + pow(y - cy, 2)) <= r) {
+        set_pixel(buffer, (uint32_t)x, (uint32_t)y, color);
+      }
+    }
   }
 }
