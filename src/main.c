@@ -237,10 +237,13 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     uint32_t y0 = MIN(MAX(state->moon_y - MOON_RADIUS, 0), WINDOW_HEIGHT);
     uint32_t y1 = MIN(MAX(state->moon_y + MOON_RADIUS, 0), WINDOW_HEIGHT);
 
+    float zoom = 5;
     for (uint32_t x = x0; x < x1; x++) {
         for (uint32_t y = y0; y < y1; y++) {
             if (pow(x - state->moon_x, 2) + pow(y - state->moon_y, 2) < pow(MOON_RADIUS, 2)) {
-                float value = state->perlin_noise[(y - y0) * WINDOW_WIDTH + (x - x0)];  // in [-1, 1]
+                uint32_t dx = (uint32_t)((x - x0) * 1. / zoom);
+                uint32_t dy = (uint32_t)((y - y0) * 1. / zoom);
+                float value = state->perlin_noise[WINDOW_WIDTH * dy + dx];  // in [-1, 1]
 
                 // set color in grey
                 uint32_t color = (uint32_t)((value + 1) * 128);
@@ -251,6 +254,9 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
 }
 
 float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x, uint32_t y) {
+    // Compute Perlin noise
+    // Lattice points are set on a grid every PERLIN_GRID_SIZE
+
     // gradient grid corners
     // top-left
     uint32_t grid_x0 = x / PERLIN_GRID_SIZE;
