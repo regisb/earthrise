@@ -67,6 +67,7 @@ void update(struct GameState* state, double delta_t);
 
 // draw
 void draw(const struct GameState* state, uint32_t* buffer);
+void draw_earth(const struct GameState* state, uint32_t* buffer);
 void draw_moon(const struct GameState* state, uint32_t* buffer);
 
 // primitives
@@ -221,7 +222,7 @@ void draw(const struct GameState* state, uint32_t* buffer) {
         draw_circle_fill(buffer, WINDOW_WIDTH / 2., state->sun_y, SUN_RADIUS, MFB_RGB(255, 255, 255));
     }
     // earth
-    draw_circle_fill(buffer, WINDOW_WIDTH / 2., EARTH_Y, EARTH_RADIUS, MFB_RGB(0, 0, 255));
+    draw_earth(state, buffer);
     // earth shadow
     draw_circle_fill(buffer, WINDOW_WIDTH / 2., EARTH_SHADOW_Y, EARTH_SHADOW_RADIUS, MFB_RGB(0, 0, 0));
     // moon
@@ -230,6 +231,36 @@ void draw(const struct GameState* state, uint32_t* buffer) {
     // letterboxing
     draw_rect_fill(buffer, 0, 0, WINDOW_WIDTH, LETTERBOXING_HEIGHT, 0);
     draw_rect_fill(buffer, 0, WINDOW_HEIGHT - LETTERBOXING_HEIGHT, WINDOW_WIDTH, LETTERBOXING_HEIGHT, 0);
+}
+
+void draw_earth(const struct GameState* state, uint32_t* buffer) {
+    int earth_x = WINDOW_WIDTH / 2.;
+
+    int x0 = MIN(MAX(earth_x - EARTH_RADIUS, 0), WINDOW_WIDTH);
+    int x1 = MIN(MAX(earth_x + EARTH_RADIUS, 0), WINDOW_WIDTH);
+    int y0 = MIN(MAX(EARTH_Y - EARTH_RADIUS, 0), WINDOW_HEIGHT);
+    int y1 = MIN(MAX(EARTH_Y + EARTH_RADIUS, 0), WINDOW_HEIGHT);
+
+    float zoom = 2;
+    for (int x = x0; x < x1; x++) {
+        for (int y = y0; y < y1; y++) {
+            if (sqrtf(pow(x - earth_x, 2) + pow(y - EARTH_Y, 2)) <= EARTH_RADIUS) {
+                float dx = (x - x0) * 1. / zoom;
+                float dy = (y - y0) * 1. / zoom;
+                float value = get_pixel_interpolated(state->perlin_noise, WINDOW_WIDTH, WINDOW_HEIGHT, dx, dy);  // in [-1, 1]
+
+                uint32_t color;
+                if (value < 0) {
+                    // ocean
+                    color = MFB_RGB(0, 0, (uint32_t)(255 * (value + 1)));
+                } else {
+                    // earth
+                    color = MFB_RGB(0, (uint32_t)(value * 255), 0);
+                }
+                set_pixel(buffer, x, y, color);
+            }
+        }
+    }
 }
 
 void draw_moon(const struct GameState* state, uint32_t* buffer) {
@@ -339,11 +370,11 @@ float get_pixel_interpolated(float* image, uint32_t width, uint32_t height, floa
     float val11 = x1 < width && y1 < height ? image[y1 * width + x1] : val00;
 
     // top line
-    float val0 = ((x1 - x) * val00 + (x - x0) * val10) * 0.5;
+    float val0 = (x1 - x) * val00 + (x - x0) * val10;
     // bottom line
-    float val1 = ((x1 - x) * val01 + (x - x0) * val11) * 0.5;
+    float val1 = (x1 - x) * val01 + (x - x0) * val11;
     // final value
-    float val = ((y1 - y) * val0 + (y - y0) * val1) * 0.5;
+    float val = (y1 - y) * val0 + (y - y0) * val1;
     return val;
 }
 
@@ -381,10 +412,10 @@ void draw_circle_fill(uint32_t* buffer, float cx, float cy, float r, uint32_t co
     uint32_t x1 = MIN(MAX(cx + r, 0), WINDOW_WIDTH);
     uint32_t y0 = MIN(MAX(cy - r, 0), WINDOW_HEIGHT);
     uint32_t y1 = MIN(MAX(cy + r, 0), WINDOW_HEIGHT);
-    for (int x = x0; x <= x1; x++) {
-        for (int y = y0; y <= y1; y++) {
+    for (uint32_t x = x0; x <= x1; x++) {
+        for (uint32_t y = y0; y <= y1; y++) {
             if (sqrtf(pow(x - cx, 2) + pow(y - cy, 2)) <= r) {
-                set_pixel(buffer, (uint32_t)x, (uint32_t)y, color);
+                set_pixel(buffer, x, y, color);
             }
         }
     }
