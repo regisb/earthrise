@@ -16,6 +16,14 @@
 // starfield
 #define STAR_COUNT 1000
 
+// sun
+
+// earth
+#define EARTH_Y 560
+#define EARTH_RADIUS 200
+#define EARTH_SHADOW_Y (EARTH_Y + 50)
+#define EARTH_SHADOW_RADIUS 220
+
 // moon
 #define MOON_VY 10
 #define MOON_RADIUS 1200
@@ -73,10 +81,15 @@ int main() {
   mfb_set_target_fps(FPS);
   struct mfb_timer *timer = mfb_timer_create();
   while (mfb_wait_sync(window)) {
+    double delta_t = mfb_timer_delta(timer);
+
     // get controls
     const uint8_t *key_buffer = mfb_get_key_buffer(window);
 
     // TODO this should really be part of update()
+    if (key_buffer[MFB_KB_KEY_P]) {
+      speed = 0; // pause
+    }
     if (key_buffer[MFB_KB_KEY_DOWN]) {
       speed -= 0.1;
       printf("game speed decreased: %.1f\n", speed);
@@ -85,8 +98,15 @@ int main() {
       printf("game speed increased: %.1f\n", speed);
     }
 
+    if (key_buffer[MFB_KB_KEY_RIGHT]) {
+      // fast-forward
+      delta_t += 1;
+    } else if (key_buffer[MFB_KB_KEY_LEFT]) {
+      // rewind
+      delta_t -= 1;
+    }
+
     // Update game state
-    double delta_t = mfb_timer_delta(timer);
     update(&state, delta_t * speed);
 
     // Draw
@@ -138,7 +158,11 @@ void draw(struct GameState *state, uint32_t *buffer) {
   }
   // sun
   // earth
-  // moon shadow
+  draw_circle_fill(buffer, WINDOW_WIDTH / 2, EARTH_Y, EARTH_RADIUS,
+                   MFB_RGB(0, 0, 255));
+  // earth shadow
+  draw_circle_fill(buffer, WINDOW_WIDTH / 2, EARTH_SHADOW_Y,
+                   EARTH_SHADOW_RADIUS, MFB_RGB(0, 0, 0));
   // moon
   draw_circle_fill(buffer, state->moon_x, state->moon_y, MOON_RADIUS,
                    MOON_COLOR);
