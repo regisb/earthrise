@@ -15,6 +15,8 @@ Generate cmake project
 
     mkdir build && cd build/
     cmake ..
+    # OR build in debug mode:
+    cmake -D CMAKE_BUILD_TYPE=Debug ..
 
 Build:
 

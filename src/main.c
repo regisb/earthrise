@@ -38,7 +38,7 @@
 #define LETTERBOXING_HEIGHT 131
 
 // perlin noise
-#define PERLIN_GRID_SIZE 64
+#define PERLIN_GRID_SIZE 32
 #define PERLIN_GRID_WIDTH (WINDOW_WIDTH / PERLIN_GRID_SIZE)
 #define PERLIN_SAMPLE_COUNT ((WINDOW_HEIGHT * WINDOW_WIDTH) / (PERLIN_GRID_SIZE * PERLIN_GRID_SIZE))
 #define PERLIN_INDEX(x, y) ((y * WINDOW_WIDTH) / PERLIN_GRID_SIZE + x)
@@ -161,8 +161,12 @@ void init(struct GameState* state) {
     state->perlin_grad_x = malloc(sizeof(float) * PERLIN_SAMPLE_COUNT);
     state->perlin_grad_y = malloc(sizeof(float) * PERLIN_SAMPLE_COUNT);
     for (uint32_t p = 0; p < PERLIN_SAMPLE_COUNT; p++) {
-        state->perlin_grad_x[p] = 0.001 * (rand() % 1000);
-        state->perlin_grad_y[p] = 0.001 * (rand() % 1000);
+        // each gradient is a unit vector
+        float gradx = 0.001 * (rand() % 1000 - 500);
+        float grady = 0.001 * (rand() % 1000 - 500);
+        float grad_norm = sqrtf(gradx * gradx + grady * grady);
+        state->perlin_grad_x[p] = gradx / grad_norm;
+        state->perlin_grad_y[p] = grady / grad_norm;
     }
 
     // starfield
@@ -222,9 +226,6 @@ void draw(const struct GameState* state, uint32_t* buffer) {
 }
 
 void draw_moon(const struct GameState* state, uint32_t* buffer) {
-    // draw_circle_fill(buffer, state->moon_x, state->moon_y, MOON_RADIUS,
-    //  MOON_COLOR);
-
     uint32_t x0 = MIN(MAX(state->moon_x - MOON_RADIUS, 0), WINDOW_WIDTH);
     uint32_t x1 = MIN(MAX(state->moon_x + MOON_RADIUS, 0), WINDOW_WIDTH);
     uint32_t y0 = MIN(MAX(state->moon_y - MOON_RADIUS, 0), WINDOW_HEIGHT);
@@ -252,46 +253,54 @@ float perlin(const struct GameState* state, uint32_t x, uint32_t y) {
     uint32_t grid_x1 = grid_x0 + 1;
     uint32_t grid_y1 = grid_y0 + 1;
 
-    // distance to top-left corner
-    uint32_t dx0 = x % PERLIN_GRID_SIZE;
-    uint32_t dx1 = PERLIN_GRID_SIZE - dx0;
-    uint32_t dy0 = y % PERLIN_GRID_SIZE;
-    uint32_t dy1 = PERLIN_GRID_SIZE - dy0;
+    // distance to top-left corner, all normalized to [-1,1]
+    float dx0 = (x % PERLIN_GRID_SIZE) * 1. / PERLIN_GRID_SIZE;
+    float dy0 = (y % PERLIN_GRID_SIZE) * 1. / PERLIN_GRID_SIZE;
+    // same for bottom-right corner
+    float dx1 = dx0 - 1;
+    float dy1 = dy0 - 1;
 
     uint32_t index00 = PERLIN_INDEX(grid_x0, grid_y0);
     uint32_t index01 = PERLIN_INDEX(grid_x0, grid_y1);
     uint32_t index10 = PERLIN_INDEX(grid_x1, grid_y0);
     uint32_t index11 = PERLIN_INDEX(grid_x1, grid_y1);
 
-    float dot_gradient00 = scalar(dx0, dy0, state->perlin_grad_x[index00], state->perlin_grad_y[index00]);
-    float dot_gradient01 = scalar(dx0, dy1, state->perlin_grad_x[index01], state->perlin_grad_y[index01]);
-    float dot_gradient10 = scalar(dx1, dy0, state->perlin_grad_x[index10], state->perlin_grad_y[index10]);
-    float dot_gradient11 = scalar(dx1, dy1, state->perlin_grad_x[index11], state->perlin_grad_y[index11]);
+    float grad_x00 = state->perlin_grad_x[index00];
+    float grad_x01 = state->perlin_grad_x[index01];
+    float grad_x10 = state->perlin_grad_x[index10];
+    float grad_x11 = state->perlin_grad_x[index11];
+    float grad_y00 = state->perlin_grad_y[index00];
+    float grad_y01 = state->perlin_grad_y[index01];
+    float grad_y10 = state->perlin_grad_y[index10];
+    float grad_y11 = state->perlin_grad_y[index11];
 
-    // interpolation weights
-    float wx0 = dx0 * 1. / PERLIN_GRID_SIZE;
-    float wy0 = dy0 * 1. / PERLIN_GRID_SIZE;
+    float dot_gradient00 = scalar(dx0, dy0, grad_x00, grad_y00);
+    float dot_gradient01 = scalar(dx0, dy1, grad_x01, grad_y01);
+    float dot_gradient10 = scalar(dx1, dy0, grad_x10, grad_y10);
+    float dot_gradient11 = scalar(dx1, dy1, grad_x11, grad_y11);
 
     // top-line
-    float val0 = interpolate(dot_gradient00, dot_gradient10, wx0);
+    float val0 = interpolate(dot_gradient00, dot_gradient10, dx0);
     // bottom-line
-    float val1 = interpolate(dot_gradient01, dot_gradient11, wx0);
+    float val1 = interpolate(dot_gradient01, dot_gradient11, dx0);
     // final value
-    float val = interpolate(val0, val1, wy0);
+    float val = interpolate(val0, val1, dy0);
 
     return val;
 }
 
 float scalar(float x0, float y0, float x1, float y1) {
     // Also called dot product
-    return x0 * y0 + x1 * y1;
+    return x0 * x1 + y0 * y1;
 }
 
 float interpolate(float val0, float val1, float w0) {
-    // Source: https://fr.wikipedia.org/wiki/Bruit_de_Perlin#Pseudo-code
     if (w0 <= 0) return val0;
     if (w0 >= 1) return val1;
+    // Source: https://fr.wikipedia.org/wiki/Bruit_de_Perlin#Pseudo-code
     return val0 + (val1 - val0) * w0 * w0 * (3. - 2. * w0);
+    // Source https://gpfault.net/posts/perlin-noise.txt.html
+    // return val0 + (val1 - val0) * w0 * w0 * w0 * (w0 * (w0 * 6 - 15) + 10);
 }
 
 void set_pixel(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t color) {
