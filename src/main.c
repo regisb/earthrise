@@ -54,8 +54,7 @@ struct GameState {
     uint32_t stars_x[STAR_COUNT];
     uint32_t stars_y[STAR_COUNT];
 
-    float* perlin_grad_x;
-    float* perlin_grad_y;
+    float* perlin_noise;
 };
 
 // utils
@@ -71,7 +70,7 @@ void draw(const struct GameState* state, uint32_t* buffer);
 void draw_moon(const struct GameState* state, uint32_t* buffer);
 
 // primitives
-float perlin(const struct GameState* state, uint32_t x, uint32_t y);
+float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x, uint32_t y);
 float interpolate(float val0, float val1, float w);
 float scalar(float x0, float y0, float x1, float y1);
 void set_pixel(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t color);
@@ -142,8 +141,8 @@ int main() {
 
     // destroy
     mfb_timer_destroy(timer);
-    if (state.perlin_grad_x) {
-        free(state.perlin_grad_x);
+    if (state.perlin_noise) {
+        free(state.perlin_noise);
     }
     return 0;
 }
@@ -157,16 +156,23 @@ void init(struct GameState* state) {
     // global variables
     state->t = 0;
 
-    // perlin field
-    state->perlin_grad_x = malloc(sizeof(float) * PERLIN_SAMPLE_COUNT);
-    state->perlin_grad_y = malloc(sizeof(float) * PERLIN_SAMPLE_COUNT);
+    // perlin gradient field
+    float perlin_grad_x[PERLIN_SAMPLE_COUNT];
+    float perlin_grad_y[PERLIN_SAMPLE_COUNT];
     for (uint32_t p = 0; p < PERLIN_SAMPLE_COUNT; p++) {
         // each gradient is a unit vector
         float gradx = 0.001 * (rand() % 1000 - 500);
         float grady = 0.001 * (rand() % 1000 - 500);
         float grad_norm = sqrtf(gradx * gradx + grady * grady);
-        state->perlin_grad_x[p] = gradx / grad_norm;
-        state->perlin_grad_y[p] = grady / grad_norm;
+        perlin_grad_x[p] = gradx / grad_norm;
+        perlin_grad_y[p] = grady / grad_norm;
+    }
+    // perlin noise
+    state->perlin_noise = malloc(sizeof(float) * WINDOW_WIDTH * WINDOW_HEIGHT);
+    for (uint32_t x = 0; x < WINDOW_WIDTH; x++) {
+        for (uint32_t y = 0; y < WINDOW_HEIGHT; y++) {
+            state->perlin_noise[y * WINDOW_WIDTH + x] = perlin(perlin_grad_x, perlin_grad_y, x, y);
+        }
     }
 
     // starfield
@@ -234,7 +240,7 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     for (uint32_t x = x0; x < x1; x++) {
         for (uint32_t y = y0; y < y1; y++) {
             if (pow(x - state->moon_x, 2) + pow(y - state->moon_y, 2) < pow(MOON_RADIUS, 2)) {
-                float value = perlin(state, x - x0, y - y0);  // in [-1, 1]
+                float value = state->perlin_noise[(y - y0) * WINDOW_WIDTH + (x - x0)];  // in [-1, 1]
 
                 // set color in grey
                 uint32_t color = (uint32_t)((value + 1) * 128);
@@ -244,7 +250,7 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     }
 }
 
-float perlin(const struct GameState* state, uint32_t x, uint32_t y) {
+float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x, uint32_t y) {
     // gradient grid corners
     // top-left
     uint32_t grid_x0 = x / PERLIN_GRID_SIZE;
@@ -265,14 +271,14 @@ float perlin(const struct GameState* state, uint32_t x, uint32_t y) {
     uint32_t index10 = PERLIN_INDEX(grid_x1, grid_y0);
     uint32_t index11 = PERLIN_INDEX(grid_x1, grid_y1);
 
-    float grad_x00 = state->perlin_grad_x[index00];
-    float grad_x01 = state->perlin_grad_x[index01];
-    float grad_x10 = state->perlin_grad_x[index10];
-    float grad_x11 = state->perlin_grad_x[index11];
-    float grad_y00 = state->perlin_grad_y[index00];
-    float grad_y01 = state->perlin_grad_y[index01];
-    float grad_y10 = state->perlin_grad_y[index10];
-    float grad_y11 = state->perlin_grad_y[index11];
+    float grad_x00 = perlin_grad_x[index00];
+    float grad_x01 = perlin_grad_x[index01];
+    float grad_x10 = perlin_grad_x[index10];
+    float grad_x11 = perlin_grad_x[index11];
+    float grad_y00 = perlin_grad_y[index00];
+    float grad_y01 = perlin_grad_y[index01];
+    float grad_y10 = perlin_grad_y[index10];
+    float grad_y11 = perlin_grad_y[index11];
 
     float dot_gradient00 = scalar(dx0, dy0, grad_x00, grad_y00);
     float dot_gradient01 = scalar(dx0, dy1, grad_x01, grad_y01);
@@ -298,9 +304,9 @@ float interpolate(float val0, float val1, float w0) {
     if (w0 <= 0) return val0;
     if (w0 >= 1) return val1;
     // Source: https://fr.wikipedia.org/wiki/Bruit_de_Perlin#Pseudo-code
-    return val0 + (val1 - val0) * w0 * w0 * (3. - 2. * w0);
+    // return val0 + (val1 - val0) * w0 * w0 * (3. - 2. * w0);
     // Source https://gpfault.net/posts/perlin-noise.txt.html
-    // return val0 + (val1 - val0) * w0 * w0 * w0 * (w0 * (w0 * 6 - 15) + 10);
+    return val0 + (val1 - val0) * w0 * w0 * w0 * (w0 * (w0 * 6 - 15) + 10);
 }
 
 void set_pixel(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t color) {
