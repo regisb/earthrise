@@ -18,7 +18,7 @@ Clone the repo with submodules:
 Generate cmake project
 
     mkdir build && cd build/
-    cmake ..
+    cmake -D CMAKE_BUILD_TYPE=Release ..
     # OR build in debug mode:
     cmake -D CMAKE_BUILD_TYPE=Debug ..
 

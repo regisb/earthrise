@@ -20,7 +20,7 @@
 // sun
 #define SUN_RADIUS 50
 #define SUN_VY -2
-#define SUN_HALO_RADIUS 200
+#define SUN_HALO_RADIUS 1000
 
 // earth
 #define EARTH_Y 660
@@ -111,7 +111,12 @@ int main() {
             speed = 0;  // pause
             printf("game paused (speed=0)\n");
         }
-        if (key_buffer[MFB_KB_KEY_DOWN]) {
+        if (key_buffer[MFB_KB_KEY_N]) {
+            speed = 1;
+            printf("game speed reset (speed=1)\n");
+        }
+        if (key_buffer[MFB_KB_KEY_DOWN]
+        ) {
             speed -= 0.1;
             printf("game speed decreased: %.1f\n", speed);
         } else if (key_buffer[MFB_KB_KEY_UP]) {
@@ -304,31 +309,51 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
 }
 
 void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
-    // halo center is from the visible portion of the sun
-    int halo_x = WINDOW_WIDTH / 2;
-    float halo_y = 0.5 * ((int)state->sun_y - SUN_RADIUS + EARTH_Y - EARTH_RADIUS);
-    float sun_visible_portion = (EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS)) / (2 * SUN_RADIUS);
-    float halo_radius = SUN_HALO_RADIUS * sun_visible_portion;
-    uint32_t x0 = MIN(MAX(halo_x - halo_radius, 0), WINDOW_WIDTH);
-    uint32_t x1 = MIN(MAX(halo_x + halo_radius, 0), WINDOW_WIDTH);
-    uint32_t y0 = MIN(MAX(halo_y - halo_radius, 0), WINDOW_HEIGHT);
-    uint32_t y1 = MIN(MAX(halo_y + halo_radius, 0), WINDOW_HEIGHT);
+    int sun_x = WINDOW_WIDTH / 2;
+    int earth_x = WINDOW_WIDTH / 2;
+    float sun_visible_portion = 1;
+    float sun_y = state->sun_y;
+    float sun_radius = SUN_RADIUS;
+    if (state->sun_y + SUN_RADIUS > EARTH_Y - EARTH_RADIUS) {
+        // sun center is below the earth horizon: we consider that the visible
+        // sun has a center that is located in the middle of the visible sun
+        // with a reduced radius
+        sun_visible_portion = (EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS)) / (2 * SUN_RADIUS);
+        sun_y = 0.5*(EARTH_Y - EARTH_RADIUS + state->sun_y - SUN_RADIUS);
+        sun_radius = 0.5*(EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS));
+
+    }
+    uint32_t x0 = MIN(MAX(sun_x - SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
+    uint32_t x1 = MIN(MAX(sun_x + SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
+    uint32_t y0 = MIN(MAX(sun_y - SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
+    uint32_t y1 = MIN(MAX(sun_y + SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
 
     for (uint32_t x = x0; x < x1; x++) {
         for (uint32_t y = y0; y < y1; y++) {
-            float distance_to_halo = sqrtf(pow((int)x - (int)halo_x, 2) + pow((int)y - (int)halo_y, 2));
-            if (distance_to_halo < halo_radius) {
-                uint32_t index = WINDOW_WIDTH * y + x;
-                uint32_t color = buffer[index];
-                uint32_t r = (color >> 16) & 0xff;
-                uint32_t g = (color >> 8) & 0xff;
-                uint32_t b = color & 0xff;
-                float factor = halo_radius / (distance_to_halo + 1);
-                r = MIN(r + 40 * factor, 255);
-                g = MIN(g + 20 * factor, 255);
-                b = MIN(b + 20 * factor, 255);
-                buffer[index] = MFB_RGB(r, g, b);
+            // distance to virtual sun surface
+            float distance_to_sun = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - (int)sun_y, 2)) - sun_radius;
+            float distance_to_real_sun = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - (int)state->sun_y, 2)) - SUN_RADIUS;
+            float distance_to_earth_center = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - EARTH_Y, 2));
+            if (distance_to_sun < 0) {
+                // on virtual sun disk
+                distance_to_sun = 0;
+            } else if(distance_to_real_sun < 0 && distance_to_earth_center > EARTH_RADIUS) {
+                // on real sun disk
+                distance_to_sun = 0;
             }
+            uint32_t index = WINDOW_WIDTH * y + x;
+            uint32_t color = buffer[index];
+            uint32_t r = (color >> 16) & 0xff;
+            uint32_t g = (color >> 8) & 0xff;
+            uint32_t b = color & 0xff;
+
+            float factor = sun_visible_portion * 1000. / pow((distance_to_sun + 1), 1.);
+            // float factor = sun_visible_portion * halo_radius / pow((distance_to_sun + 1), 1.5);
+            // float factor = sun_visible_portion * 10 * exp(-1 * pow(distance_to_sun, 2) / 10000);
+            r = MIN(r + 40 * factor, 255);
+            g = MIN(g + 20 * factor, 255);
+            b = MIN(b + 20 * factor, 255);
+            buffer[index] = MFB_RGB(r, g, b);
         }
     }
 }
