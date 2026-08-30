@@ -35,7 +35,7 @@ void init_sin_tables() {
 
 // sun
 #define SUN_RADIUS 30
-#define SUN_VY -1
+#define SUN_VY -2
 #define SUN_HALO_RADIUS 1000
 
 // earth
@@ -45,7 +45,7 @@ void init_sin_tables() {
 #define EARTH_SHADOW_RADIUS 320
 
 // moon
-#define MOON_VY 5
+#define MOON_VY 12
 #define MOON_RADIUS 1200
 #define MOON_COLOR MFB_RGB(10, 10, 10)
 
@@ -237,9 +237,10 @@ void init(struct GameState* state) {
     state->is_sun_visible = false;
     state->sun_y = EARTH_Y - EARTH_RADIUS + SUN_RADIUS;
 
-    // moon
+    // moon: place it such that the sun shows up at t=19s
     state->moon_x = WINDOW_WIDTH * 0.5;
-    state->moon_y = WINDOW_HEIGHT + 250;
+    // state->moon_y = WINDOW_HEIGHT + 250;
+    state->moon_y = EARTH_Y - EARTH_RADIUS + MOON_RADIUS - MOON_VY * 19;
 }
 
 void update(struct GameState* state, double delta_t) {
@@ -351,7 +352,7 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     uint32_t y1 = MIN(MAX(state->moon_y + MOON_RADIUS, 0), WINDOW_HEIGHT);
 
     float zoom = 2.;
-    float darkness = 5.;
+    float darkness = 10.;
     float r2 = MOON_RADIUS * MOON_RADIUS;
     for (uint32_t x = x0; x <= x1; x++) {
         float dx2 = (x - state->moon_x) * (x - state->moon_x);
