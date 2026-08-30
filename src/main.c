@@ -45,7 +45,7 @@
 
 struct GameState {
     double t;
-    bool sun_visible;
+    bool is_sun_visible;
     float sun_y;
     float moon_x;
     float moon_y;
@@ -69,6 +69,7 @@ void update(struct GameState* state, double delta_t);
 void draw(const struct GameState* state, uint32_t* buffer);
 void draw_earth(const struct GameState* state, uint32_t* buffer);
 void draw_moon(const struct GameState* state, uint32_t* buffer);
+void draw_sun_hallo(const struct GameState* state, uint32_t* buffer);
 
 // primitives
 float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x, uint32_t y);
@@ -185,7 +186,7 @@ void init(struct GameState* state) {
     }
 
     // sun
-    state->sun_visible = false;
+    state->is_sun_visible = false;
     state->sun_y = EARTH_Y - EARTH_RADIUS + SUN_RADIUS;
 
     // moon
@@ -201,11 +202,11 @@ void update(struct GameState* state, double delta_t) {
 
     // sun
     if (state->moon_y - MOON_RADIUS >= EARTH_Y - EARTH_RADIUS) {
-        state->sun_visible = true;
+        state->is_sun_visible = true;
     } else {
-        state->sun_visible = false;
+        state->is_sun_visible = false;
     }
-    if (state->sun_visible) {
+    if (state->is_sun_visible) {
         state->sun_y += delta_t * SUN_VY;
     }
     // moon
@@ -219,13 +220,20 @@ void draw(const struct GameState* state, uint32_t* buffer) {
         set_pixel(buffer, state->stars_x[s], state->stars_y[s], MFB_RGB(255, 255, 255));
     }
     // sun
-    if (state->sun_visible) {
+    if (state->is_sun_visible) {
         draw_circle_fill(buffer, WINDOW_WIDTH / 2., state->sun_y, SUN_RADIUS, MFB_RGB(255, 255, 255));
     }
     // earth
     draw_earth(state, buffer);
+
     // earth shadow
     draw_circle_fill(buffer, WINDOW_WIDTH / 2., EARTH_SHADOW_Y, EARTH_SHADOW_RADIUS, MFB_RGB(0, 0, 0));
+
+    // sun halo
+    if (state->is_sun_visible) {
+        draw_sun_hallo(state, buffer);
+    }
+
     // moon
     draw_moon(state, buffer);
 
@@ -294,6 +302,9 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     }
 }
 
+void draw_sun_hallo(const struct GameState* state, uint32_t* buffer) {
+    // TODO
+}
 float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x, uint32_t y) {
     // Compute Perlin noise
     // Lattice points are set on a grid every PERLIN_GRID_SIZE

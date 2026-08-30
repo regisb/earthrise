@@ -11,6 +11,10 @@ On Fedora, install the following packages:
 
     sudo dnf install cmake make automake gcc gcc-c++ mesa-libGL-devel
 
+Clone the repo with submodules:
+
+    git clone --recurse-submodules https://github.com/regisb/earthrise/
+
 Generate cmake project
 
     mkdir build && cd build/
