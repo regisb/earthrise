@@ -19,7 +19,7 @@
 
 // sun
 #define SUN_RADIUS 50
-#define SUN_VY -1
+#define SUN_VY -2
 
 // earth
 #define EARTH_Y 660
@@ -28,7 +28,7 @@
 #define EARTH_SHADOW_RADIUS 320
 
 // moon
-#define MOON_VY 10
+#define MOON_VY 15
 #define MOON_RADIUS 1200
 #define MOON_COLOR MFB_RGB(10, 10, 10)
 
@@ -38,7 +38,7 @@
 #define LETTERBOXING_HEIGHT 131
 
 // perlin noise
-#define PERLIN_GRID_SIZE 32
+#define PERLIN_GRID_SIZE 16
 #define PERLIN_GRID_WIDTH (WINDOW_WIDTH / PERLIN_GRID_SIZE)
 #define PERLIN_SAMPLE_COUNT ((WINDOW_HEIGHT * WINDOW_WIDTH) / (PERLIN_GRID_SIZE * PERLIN_GRID_SIZE))
 #define PERLIN_INDEX(x, y) ((y * WINDOW_WIDTH) / PERLIN_GRID_SIZE + x)
@@ -107,6 +107,7 @@ int main() {
         // TODO this should really be part of update()
         if (key_buffer[MFB_KB_KEY_P]) {
             speed = 0;  // pause
+            printf("game paused (speed=0)\n");
         }
         if (key_buffer[MFB_KB_KEY_DOWN]) {
             speed -= 0.1;
@@ -241,7 +242,7 @@ void draw_earth(const struct GameState* state, uint32_t* buffer) {
     int y0 = MIN(MAX(EARTH_Y - EARTH_RADIUS, 0), WINDOW_HEIGHT);
     int y1 = MIN(MAX(EARTH_Y + EARTH_RADIUS, 0), WINDOW_HEIGHT);
 
-    float zoom = 2;
+    float zoom = 1;
     for (int x = x0; x < x1; x++) {
         for (int y = y0; y < y1; y++) {
             if (sqrtf(pow(x - earth_x, 2) + pow(y - EARTH_Y, 2)) <= EARTH_RADIUS) {
@@ -269,15 +270,21 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     uint32_t y0 = MIN(MAX(state->moon_y - MOON_RADIUS, 0), WINDOW_HEIGHT);
     uint32_t y1 = MIN(MAX(state->moon_y + MOON_RADIUS, 0), WINDOW_HEIGHT);
 
-    float zoom = 4;
-    float darkness = 3.;
+    float zoom = 2.;
+    float darkness = 5.;
     for (uint32_t x = x0; x < x1; x++) {
         for (uint32_t y = y0; y < y1; y++) {
             if (pow(x - state->moon_x, 2) + pow(y - state->moon_y, 2) < pow(MOON_RADIUS, 2)) {
                 float dx = (x - x0) * 1. / zoom;
                 float dy = (y - y0) * 1. / zoom;
 
-                float value = get_pixel_interpolated(state->perlin_noise, WINDOW_WIDTH, WINDOW_HEIGHT, dx, dy);  // in [-1, 1]
+                // compute spherical coordinates
+                float lat = asinf((state->moon_y - y) / MOON_RADIUS);  // [-π/2, π/2]
+                float lon = acosf((state->moon_x - x) / MOON_RADIUS);  // [0, π]
+                float noise_x = (lon / M_PI) * WINDOW_WIDTH / zoom;
+                float noise_y = (lat / M_PI + 0.5) * WINDOW_HEIGHT / zoom;
+
+                float value = get_pixel_interpolated(state->perlin_noise, WINDOW_WIDTH, WINDOW_HEIGHT, noise_x, noise_y);  // in [-1, 1]
 
                 // set color in grey
                 uint32_t color = (uint32_t)((value + 1) * 128 / darkness);
