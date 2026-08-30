@@ -8,17 +8,31 @@
 #include "MiniFB_enums.h"
 #include "MiniFB_macros.h"
 
-#define FPS 60
+#define FPS 30
 #define WINDOW_WIDTH 1920
 #define WINDOW_HEIGHT 1080
 #define MIN(x, y) ((x < y) ? x : y)
 #define MAX(x, y) ((x > y) ? x : y)
 
+// fast asin/acos
+#define SIN_TABLE_SIZE 1024
+static float ASIN_TABLE[SIN_TABLE_SIZE];
+static float ACOS_TABLE[SIN_TABLE_SIZE];
+
+void init_sin_tables() {
+    for (int i = 0; i < SIN_TABLE_SIZE; i++) {
+        ASIN_TABLE[i] = asinf(2. * i / SIN_TABLE_SIZE - 1);
+        ACOS_TABLE[i] = acosf(2. * i / SIN_TABLE_SIZE - 1);
+    }
+}
+#define ASINF(x) ASIN_TABLE[(int)(SIN_TABLE_SIZE * (x + 1) * 0.5)]
+#define ACOSF(x) ACOS_TABLE[(int)(SIN_TABLE_SIZE * (x + 1) * 0.5)]
+
 // starfield
 #define STAR_COUNT 1000
 
 // sun
-#define SUN_RADIUS 10
+#define SUN_RADIUS 30
 #define SUN_VY -10
 #define SUN_HALO_RADIUS 1000
 
@@ -61,6 +75,7 @@ struct GameState {
 // utils
 void log_info(char* msg);
 void log_error(char* msg);
+float squaref(float f);
 
 // game state
 void init(struct GameState* state);
@@ -83,6 +98,9 @@ void draw_circle(uint32_t* buffer, float cx, float cy, float r, uint32_t color);
 void draw_circle_fill(uint32_t* buffer, float cx, float cy, float r, uint32_t color);
 
 int main() {
+    // init various stuff
+    init_sin_tables();
+
     // Init game state
     struct GameState state = {};
     init(&state);
@@ -122,7 +140,6 @@ int main() {
             speed += 0.1;
             printf("game speed increased: %.1f\n", speed);
         }
-
         if (key_buffer[MFB_KB_KEY_RIGHT]) {
             // fast-forward
             delta_t += 1;
@@ -158,6 +175,8 @@ int main() {
 
 void log_info(char* msg) { printf("INFO %s\n", msg); }
 void log_error(char* msg) { printf("ERROR %s\n", msg); }
+float squaref(float x) { return x * x; }
+float squarei(int x) { return x * x; }
 
 void init(struct GameState* state) {
     srand(0);
@@ -200,6 +219,7 @@ void init(struct GameState* state) {
 }
 
 void update(struct GameState* state, double delta_t) {
+    // printf("FPS: %.2f\n", (1 / delta_t));
     // global state
     state->t += delta_t;
 
@@ -256,9 +276,11 @@ void draw_earth(const struct GameState* state, uint32_t* buffer) {
     int y1 = MIN(MAX(EARTH_Y + EARTH_RADIUS, 0), WINDOW_HEIGHT);
 
     float zoom = 1;
+    int earth_radius_2 = squarei(EARTH_RADIUS);
     for (int x = x0; x < x1; x++) {
+        int distance_earth_x2 = squarei(x - earth_x);
         for (int y = y0; y < y1; y++) {
-            if (sqrtf(pow(x - earth_x, 2) + pow(y - EARTH_Y, 2)) <= EARTH_RADIUS) {
+            if (distance_earth_x2 + squarei(y - EARTH_Y) <= earth_radius_2) {
                 float dx = (x - x0) * 1. / zoom;
                 float dy = (y - y0) * 1. / zoom;
                 float value = get_pixel_interpolated(state->perlin_noise, WINDOW_WIDTH, WINDOW_HEIGHT, dx, dy);  // in [-1, 1]
@@ -285,24 +307,28 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
 
     float zoom = 2.;
     float darkness = 5.;
-    for (uint32_t x = x0; x < x1; x++) {
+    float r2 = MOON_RADIUS * MOON_RADIUS;
+    for (uint32_t x = x0; x <= x1; x++) {
+        float dx2 = (x - state->moon_x) * (x - state->moon_x);
+        float dy = sqrtf(r2 - dx2);
+        uint32_t y0 = MIN(MAX(state->moon_y - dy, 0), WINDOW_HEIGHT);
+        uint32_t y1 = MIN(MAX(state->moon_y + dy, 0), WINDOW_HEIGHT);
+        float lon = ACOSF((state->moon_x - x) / MOON_RADIUS);  // [0, π]
+        float dx = (x - x0) * 1. / zoom;
         for (uint32_t y = y0; y < y1; y++) {
-            if (pow(x - state->moon_x, 2) + pow(y - state->moon_y, 2) < pow(MOON_RADIUS, 2)) {
-                float dx = (x - x0) * 1. / zoom;
-                float dy = (y - y0) * 1. / zoom;
+            float dy = (y - y0) * 1. / zoom;
 
-                // compute spherical coordinates
-                float lat = asinf((state->moon_y - y) / MOON_RADIUS);  // [-π/2, π/2]
-                float lon = acosf((state->moon_x - x) / MOON_RADIUS);  // [0, π]
-                float noise_x = (lon / M_PI) * WINDOW_WIDTH / zoom;
-                float noise_y = (lat / M_PI + 0.5) * WINDOW_HEIGHT / zoom;
+            // compute spherical coordinates
+            float lat = ASINF((state->moon_y - y) / MOON_RADIUS);  // [-π/2, π/2]
 
-                float value = get_pixel_interpolated(state->perlin_noise, WINDOW_WIDTH, WINDOW_HEIGHT, noise_x, noise_y);  // in [-1, 1]
+            float noise_x = (lon / M_PI) * WINDOW_WIDTH / zoom;
+            float noise_y = (lat / M_PI + 0.5) * WINDOW_HEIGHT / zoom;
 
-                // set color in grey
-                uint32_t color = (uint32_t)((value + 1) * 128 / darkness);
-                set_pixel(buffer, x, y, MFB_RGB(color, color, color));
-            }
+            float value = get_pixel_interpolated(state->perlin_noise, WINDOW_WIDTH, WINDOW_HEIGHT, noise_x, noise_y);  // in [-1, 1]
+
+            // set color in grey
+            uint32_t color = (uint32_t)((value + 1) * 128 / darkness);
+            set_pixel(buffer, x, y, MFB_RGB(color, color, color));
         }
     }
 }
@@ -310,6 +336,7 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
 void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
     int sun_x = WINDOW_WIDTH / 2;
     int earth_x = WINDOW_WIDTH / 2;
+    int earth_radius_2 = EARTH_RADIUS * EARTH_RADIUS;
     float sun_visible_portion = 1;
     float sun_y = state->sun_y;
     float sun_radius = SUN_RADIUS;
@@ -321,19 +348,17 @@ void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
         sun_y = 0.5 * (EARTH_Y - EARTH_RADIUS + state->sun_y - SUN_RADIUS);
         sun_radius = 0.5 * (EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS));
     }
-    uint32_t x0 = MIN(MAX(sun_x - SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
-    uint32_t x1 = MIN(MAX(sun_x + SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
-    uint32_t y0 = MIN(MAX(sun_y - SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
-    uint32_t y1 = MIN(MAX(sun_y + SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
 
-    for (uint32_t x = x0; x < x1; x++) {
-        for (uint32_t y = y0; y < y1; y++) {
-            // distance to virtual sun surface
-            float distance_to_virtual_sun = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - (int)sun_y, 2)) - sun_radius;
-            float distance_to_real_sun = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - (int)state->sun_y, 2)) - SUN_RADIUS;
-            float distance_to_earth_center = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - EARTH_Y, 2));
-            float distance_to_sun = distance_to_real_sun;
-            if (distance_to_earth_center < EARTH_RADIUS) {
+    for (uint32_t x = 0; x < WINDOW_WIDTH; x++) {
+        float distance_center_x2 = pow((int)x - sun_x, 2);
+        for (uint32_t y = 0; y < WINDOW_HEIGHT; y++) {
+            float distance_earth_y2 = squaref((int)y - EARTH_Y);
+
+            float distance_to_earth_center_2 = distance_center_x2 + squaref((int)y - EARTH_Y);
+            float distance_to_sun = sqrtf(distance_center_x2 + squarei((int)y - (int)state->sun_y)) - SUN_RADIUS;
+            if (distance_to_earth_center_2 < earth_radius_2) {
+                // on earth we use the distance to virtual sun surface
+                float distance_to_virtual_sun = sqrtf(squaref((int)x - sun_x) + squaref((int)y - (int)sun_y)) - sun_radius;
                 distance_to_sun = distance_to_virtual_sun;
             }
             if (distance_to_sun < 0) {
@@ -346,9 +371,11 @@ void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
             uint32_t g = (color >> 8) & 0xff;
             uint32_t b = color & 0xff;
 
-            float factor = sun_visible_portion * 1000. / pow((distance_to_sun + 1.), 1.);
+            // I really wish I would use a gaussian here but it just doesn't
+            // look as good
+            float factor = sun_visible_portion * 1000. / (distance_to_sun + 1.);
             // float factor = sun_visible_portion * halo_radius / pow((distance_to_sun + 1), 1.5);
-            // float factor = sun_visible_portion * 10 * exp(-1 * pow(distance_to_sun, 2) / 10000);
+            // float factor = sun_visible_portion * 1000 * exp(-1 * pow(distance_to_sun, 2) / 500);
             r = MIN(r + 40 * factor, 255);
             g = MIN(g + 20 * factor, 255);
             b = MIN(b + 20 * factor, 255);
@@ -429,12 +456,15 @@ void set_pixel(uint32_t* buffer, uint32_t x, uint32_t y, uint32_t color) {
 
 float get_pixel_interpolated(float* image, uint32_t width, uint32_t height, float x, float y) {
     // Linear interpolation
-    uint32_t x0 = floor(x);
+    // uint32_t x0 = floor(x);
+    uint32_t x0 = x;
     uint32_t x1 = x0 + 1;
-    uint32_t y0 = floor(y);
+    // uint32_t y0 = floor(y);
+    uint32_t y0 = y;
     uint32_t y1 = y0 + 1;
 
     float val00 = image[y0 * width + x0];
+    // return val00;// TODO the following is just too slow
     float val10 = x1 < width ? image[y0 * width + x1] : val00;
     float val01 = y1 < height ? image[y1 * width + x0] : val00;
     float val11 = x1 < width && y1 < height ? image[y1 * width + x1] : val00;
@@ -480,13 +510,14 @@ void draw_circle(uint32_t* buffer, float cx, float cy, float r, uint32_t color) 
 void draw_circle_fill(uint32_t* buffer, float cx, float cy, float r, uint32_t color) {
     uint32_t x0 = MIN(MAX(cx - r, 0), WINDOW_WIDTH);
     uint32_t x1 = MIN(MAX(cx + r, 0), WINDOW_WIDTH);
-    uint32_t y0 = MIN(MAX(cy - r, 0), WINDOW_HEIGHT);
-    uint32_t y1 = MIN(MAX(cy + r, 0), WINDOW_HEIGHT);
+    float r2 = r * r;
     for (uint32_t x = x0; x <= x1; x++) {
-        for (uint32_t y = y0; y <= y1; y++) {
-            if (sqrtf(pow(x - cx, 2) + pow(y - cy, 2)) <= r) {
-                set_pixel(buffer, x, y, color);
-            }
+        float dx2 = (x - cx) * (x - cx);
+        float dy = sqrtf(r2 - dx2);
+        uint32_t y0 = MIN(MAX(cy - dy, 0), WINDOW_HEIGHT);
+        uint32_t y1 = MIN(MAX(cy + dy, 0), WINDOW_HEIGHT);
+        for (uint32_t y = y0; y < y1; y++) {
+            set_pixel(buffer, x, y, color);
         }
     }
 }
