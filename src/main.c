@@ -58,6 +58,10 @@ void init_sin_tables() {
 #define PERLIN_SAMPLE_COUNT ((WINDOW_HEIGHT * WINDOW_WIDTH) / (PERLIN_GRID_SIZE * PERLIN_GRID_SIZE))
 #define PERLIN_INDEX(x, y) ((y * WINDOW_WIDTH) / PERLIN_GRID_SIZE + x)
 
+// fade out
+#define FADE_OUT_DURATION 6
+#define SUN_Y_FADE_OUT (LETTERBOXING_HEIGHT + SUN_RADIUS + 100)
+
 struct GameState {
     double t;
     bool is_sun_visible;
@@ -70,6 +74,7 @@ struct GameState {
     uint32_t stars_y[STAR_COUNT];
 
     float* perlin_noise;
+    float fade;
 };
 
 // utils
@@ -183,6 +188,7 @@ void init(struct GameState* state) {
 
     // global variables
     state->t = 0;
+    state->fade = 1;
 
     // perlin gradient field
     float perlin_grad_x[PERLIN_SAMPLE_COUNT];
@@ -236,6 +242,12 @@ void update(struct GameState* state, double delta_t) {
     }
     // moon
     state->moon_y += delta_t * MOON_VY;
+
+    // fade
+    if (state->sun_y < SUN_Y_FADE_OUT) {
+        state->fade -= delta_t / FADE_OUT_DURATION;
+        if (state->fade < 0) state->fade = 0;
+    }
 }
 
 void draw(const struct GameState* state, uint32_t* buffer) {
@@ -262,6 +274,20 @@ void draw(const struct GameState* state, uint32_t* buffer) {
 
     // moon
     draw_moon(state, buffer);
+
+    // fade out
+    if (state->fade < 1) {
+        for (uint32_t i = 0; i < WINDOW_HEIGHT * WINDOW_WIDTH; i++) {
+            uint32_t color = buffer[i];
+            uint32_t r = (color >> 16) & 0xff;
+            uint32_t g = (color >> 8) & 0xff;
+            uint32_t b = color & 0xff;
+            r *= state->fade;
+            g *= state->fade;
+            b *= state->fade;
+            buffer[i] = MFB_RGB(r, g, b);
+        }
+    }
 
     // letterboxing
     draw_rect_fill(buffer, 0, 0, WINDOW_WIDTH, LETTERBOXING_HEIGHT, 0);
