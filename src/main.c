@@ -20,6 +20,7 @@
 // sun
 #define SUN_RADIUS 50
 #define SUN_VY -2
+#define SUN_HALO_RADIUS 200
 
 // earth
 #define EARTH_Y 660
@@ -69,7 +70,7 @@ void update(struct GameState* state, double delta_t);
 void draw(const struct GameState* state, uint32_t* buffer);
 void draw_earth(const struct GameState* state, uint32_t* buffer);
 void draw_moon(const struct GameState* state, uint32_t* buffer);
-void draw_sun_hallo(const struct GameState* state, uint32_t* buffer);
+void draw_sun_halo(const struct GameState* state, uint32_t* buffer);
 
 // primitives
 float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x, uint32_t y);
@@ -231,7 +232,7 @@ void draw(const struct GameState* state, uint32_t* buffer) {
 
     // sun halo
     if (state->is_sun_visible) {
-        draw_sun_hallo(state, buffer);
+        draw_sun_halo(state, buffer);
     }
 
     // moon
@@ -302,9 +303,32 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
     }
 }
 
-void draw_sun_hallo(const struct GameState* state, uint32_t* buffer) {
-    // TODO
+void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
+    int sun_x = WINDOW_WIDTH / 2;
+    uint32_t x0 = MIN(MAX(sun_x - SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
+    uint32_t x1 = MIN(MAX(sun_x + SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
+    uint32_t y0 = MIN(MAX(state->sun_y - SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
+    uint32_t y1 = MIN(MAX(state->sun_y + SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
+
+    for (uint32_t x = x0; x < x1; x++) {
+        for (uint32_t y = y0; y < y1; y++) {
+            float distance_to_sun = sqrtf(pow((int)x - (int)sun_x, 2) + pow((int)y - (int)state->sun_y, 2));
+            if (distance_to_sun < SUN_HALO_RADIUS) {
+                uint32_t index = WINDOW_WIDTH * y + x;
+                uint32_t color = buffer[index];
+                uint32_t r = (color >> 16) & 0xff;
+                uint32_t g = (color >> 8) & 0xff;
+                uint32_t b = color & 0xff;
+                float factor = SUN_HALO_RADIUS / (distance_to_sun + 1);
+                r = MIN(r + 40 * factor, 255);
+                g = MIN(g + 20 * factor, 255);
+                b = MIN(b + 20 * factor, 255);
+                buffer[index] = MFB_RGB(r, g, b);
+            }
+        }
+    }
 }
+
 float perlin(const float* perlin_grad_x, const float* perlin_grad_y, uint32_t x, uint32_t y) {
     // Compute Perlin noise
     // Lattice points are set on a grid every PERLIN_GRID_SIZE
