@@ -35,7 +35,7 @@ void init_sin_tables() {
 
 // sun
 #define SUN_RADIUS 30
-#define SUN_VY -10
+#define SUN_VY -1
 #define SUN_HALO_RADIUS 1000
 
 // earth
@@ -45,7 +45,7 @@ void init_sin_tables() {
 #define EARTH_SHADOW_RADIUS 320
 
 // moon
-#define MOON_VY 15
+#define MOON_VY 5
 #define MOON_RADIUS 1200
 #define MOON_COLOR MFB_RGB(10, 10, 10)
 
@@ -61,8 +61,7 @@ void init_sin_tables() {
 #define PERLIN_INDEX(x, y) ((y * WINDOW_WIDTH) / PERLIN_GRID_SIZE + x)
 
 // fade out
-#define FADE_OUT_DURATION 6
-#define SUN_Y_FADE_OUT (LETTERBOXING_HEIGHT + SUN_RADIUS + 100)
+#define FADE_OUT_DURATION 10
 
 struct GameState {
     double t;
@@ -123,13 +122,13 @@ int main() {
     // init sound engine
     ma_engine audio_engine;
     ma_result audio_engine_init_result = ma_engine_init(NULL, &audio_engine);
-    // if (audio_engine_init_result != MA_SUCCESS) {
-    //     log_error("could not initialize audio engine");
-    //     return 1;
-    // }
-    // ma_sound soundtrack;
-    // ma_sound_init_from_file(&audio_engine, "../src/2001.mp3", MA_SOUND_FLAG_STREAM, NULL, NULL, &soundtrack);
-    // ma_sound_start(&soundtrack);
+    if (audio_engine_init_result != MA_SUCCESS) {
+        log_error("could not initialize audio engine");
+        return 1;
+    }
+    ma_sound soundtrack;
+    ma_sound_init_from_file(&audio_engine, "../src/2001.mp3", MA_SOUND_FLAG_STREAM, NULL, NULL, &soundtrack);
+    ma_sound_start(&soundtrack);
 
     uint32_t buffer[WINDOW_WIDTH * WINDOW_HEIGHT] = {0};
 
@@ -171,15 +170,21 @@ int main() {
 
         // Draw
         draw(&state, buffer);
+
         // Update window
-        int state = mfb_update_ex(window, buffer, WINDOW_WIDTH, WINDOW_HEIGHT);
-        if (state == -1) {
+        int window_creation_state = mfb_update_ex(window, buffer, WINDOW_WIDTH, WINDOW_HEIGHT);
+        if (window_creation_state == -1) {
             log_info("exit");
             break;
         }
-        if (state != MFB_STATE_OK) {
+        if (window_creation_state != MFB_STATE_OK) {
             log_error("failed to update window");
             return 1;
+        }
+
+        // Exit after 1min40
+        if (state.t > 100) {
+            break;
         }
     }
 
@@ -234,7 +239,7 @@ void init(struct GameState* state) {
 
     // moon
     state->moon_x = WINDOW_WIDTH * 0.5;
-    state->moon_y = WINDOW_HEIGHT + 400;
+    state->moon_y = WINDOW_HEIGHT + 250;
 }
 
 void update(struct GameState* state, double delta_t) {
@@ -256,8 +261,8 @@ void update(struct GameState* state, double delta_t) {
     // moon
     state->moon_y += delta_t * MOON_VY;
 
-    // fade
-    if (state->sun_y < SUN_Y_FADE_OUT) {
+    // fade at end of music
+    if (state->t > 90) {
         state->fade -= delta_t / FADE_OUT_DURATION;
         if (state->fade < 0) state->fade = 0;
     }
