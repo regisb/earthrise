@@ -15,6 +15,10 @@ Clone the repo with submodules:
 
     git clone --recurse-submodules https://github.com/regisb/earthrise/
 
+Download miniaudio.h:
+
+    curl https://raw.githubusercontent.com/mackron/miniaudio/refs/tags/0.11.25/miniaudio.h -o src/miniaudio.h
+
 Generate cmake project
 
     mkdir build && cd build/

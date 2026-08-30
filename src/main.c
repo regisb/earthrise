@@ -7,6 +7,8 @@
 
 #include "MiniFB_enums.h"
 #include "MiniFB_macros.h"
+#define MINIAUDIO_IMPLEMENTATION
+#include "miniaudio.h"
 
 #define FPS 30
 #define WINDOW_WIDTH 1920
@@ -117,6 +119,17 @@ int main() {
         log_error("Can't create window");
         return 1;
     }
+
+    // init sound engine
+    ma_engine audio_engine;
+    ma_result audio_engine_init_result = ma_engine_init(NULL, &audio_engine);
+    // if (audio_engine_init_result != MA_SUCCESS) {
+    //     log_error("could not initialize audio engine");
+    //     return 1;
+    // }
+    // ma_sound soundtrack;
+    // ma_sound_init_from_file(&audio_engine, "../src/2001.mp3", MA_SOUND_FLAG_STREAM, NULL, NULL, &soundtrack);
+    // ma_sound_start(&soundtrack);
 
     uint32_t buffer[WINDOW_WIDTH * WINDOW_HEIGHT] = {0};
 
