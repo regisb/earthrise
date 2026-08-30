@@ -18,8 +18,8 @@
 #define STAR_COUNT 1000
 
 // sun
-#define SUN_RADIUS 50
-#define SUN_VY -2
+#define SUN_RADIUS 10
+#define SUN_VY -10
 #define SUN_HALO_RADIUS 1000
 
 // earth
@@ -111,12 +111,11 @@ int main() {
             speed = 0;  // pause
             printf("game paused (speed=0)\n");
         }
-        if (key_buffer[MFB_KB_KEY_N]) {
+        if (key_buffer[MFB_KB_KEY_1] || key_buffer[MFB_KB_KEY_N]) {
             speed = 1;
             printf("game speed reset (speed=1)\n");
         }
-        if (key_buffer[MFB_KB_KEY_DOWN]
-        ) {
+        if (key_buffer[MFB_KB_KEY_DOWN]) {
             speed -= 0.1;
             printf("game speed decreased: %.1f\n", speed);
         } else if (key_buffer[MFB_KB_KEY_UP]) {
@@ -319,9 +318,8 @@ void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
         // sun has a center that is located in the middle of the visible sun
         // with a reduced radius
         sun_visible_portion = (EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS)) / (2 * SUN_RADIUS);
-        sun_y = 0.5*(EARTH_Y - EARTH_RADIUS + state->sun_y - SUN_RADIUS);
-        sun_radius = 0.5*(EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS));
-
+        sun_y = 0.5 * (EARTH_Y - EARTH_RADIUS + state->sun_y - SUN_RADIUS);
+        sun_radius = 0.5 * (EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS));
     }
     uint32_t x0 = MIN(MAX(sun_x - SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
     uint32_t x1 = MIN(MAX(sun_x + SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
@@ -331,14 +329,15 @@ void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
     for (uint32_t x = x0; x < x1; x++) {
         for (uint32_t y = y0; y < y1; y++) {
             // distance to virtual sun surface
-            float distance_to_sun = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - (int)sun_y, 2)) - sun_radius;
+            float distance_to_virtual_sun = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - (int)sun_y, 2)) - sun_radius;
             float distance_to_real_sun = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - (int)state->sun_y, 2)) - SUN_RADIUS;
             float distance_to_earth_center = sqrtf(pow((int)x - sun_x, 2) + pow((int)y - EARTH_Y, 2));
+            float distance_to_sun = distance_to_real_sun;
+            if (distance_to_earth_center < EARTH_RADIUS) {
+                distance_to_sun = distance_to_virtual_sun;
+            }
             if (distance_to_sun < 0) {
                 // on virtual sun disk
-                distance_to_sun = 0;
-            } else if(distance_to_real_sun < 0 && distance_to_earth_center > EARTH_RADIUS) {
-                // on real sun disk
                 distance_to_sun = 0;
             }
             uint32_t index = WINDOW_WIDTH * y + x;
@@ -347,7 +346,7 @@ void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
             uint32_t g = (color >> 8) & 0xff;
             uint32_t b = color & 0xff;
 
-            float factor = sun_visible_portion * 1000. / pow((distance_to_sun + 1), 1.);
+            float factor = sun_visible_portion * 1000. / pow((distance_to_sun + 1.), 1.);
             // float factor = sun_visible_portion * halo_radius / pow((distance_to_sun + 1), 1.5);
             // float factor = sun_visible_portion * 10 * exp(-1 * pow(distance_to_sun, 2) / 10000);
             r = MIN(r + 40 * factor, 255);
