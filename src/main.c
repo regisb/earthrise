@@ -242,7 +242,8 @@ void draw(const struct GameState* state, uint32_t* buffer) {
     // starfield
     draw_rect_fill(buffer, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, MFB_RGB(0, 0, 0));
     for (uint32_t s = 0; s < STAR_COUNT; s++) {
-        set_pixel(buffer, state->stars_x[s], state->stars_y[s], MFB_RGB(255, 255, 255));
+        int intensity = s % 5 * 40 + 55;
+        set_pixel(buffer, state->stars_x[s], state->stars_y[s], MFB_RGB(intensity, intensity, intensity));
     }
     // sun
     if (state->is_sun_visible) {
