@@ -304,22 +304,26 @@ void draw_moon(const struct GameState* state, uint32_t* buffer) {
 }
 
 void draw_sun_halo(const struct GameState* state, uint32_t* buffer) {
-    int sun_x = WINDOW_WIDTH / 2;
-    uint32_t x0 = MIN(MAX(sun_x - SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
-    uint32_t x1 = MIN(MAX(sun_x + SUN_HALO_RADIUS, 0), WINDOW_WIDTH);
-    uint32_t y0 = MIN(MAX(state->sun_y - SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
-    uint32_t y1 = MIN(MAX(state->sun_y + SUN_HALO_RADIUS, 0), WINDOW_HEIGHT);
+    // halo center is from the visible portion of the sun
+    int halo_x = WINDOW_WIDTH / 2;
+    float halo_y = 0.5 * ((int)state->sun_y - SUN_RADIUS + EARTH_Y - EARTH_RADIUS);
+    float sun_visible_portion = (EARTH_Y - EARTH_RADIUS - (state->sun_y - SUN_RADIUS)) / (2 * SUN_RADIUS);
+    float halo_radius = SUN_HALO_RADIUS * sun_visible_portion;
+    uint32_t x0 = MIN(MAX(halo_x - halo_radius, 0), WINDOW_WIDTH);
+    uint32_t x1 = MIN(MAX(halo_x + halo_radius, 0), WINDOW_WIDTH);
+    uint32_t y0 = MIN(MAX(halo_y - halo_radius, 0), WINDOW_HEIGHT);
+    uint32_t y1 = MIN(MAX(halo_y + halo_radius, 0), WINDOW_HEIGHT);
 
     for (uint32_t x = x0; x < x1; x++) {
         for (uint32_t y = y0; y < y1; y++) {
-            float distance_to_sun = sqrtf(pow((int)x - (int)sun_x, 2) + pow((int)y - (int)state->sun_y, 2));
-            if (distance_to_sun < SUN_HALO_RADIUS) {
+            float distance_to_halo = sqrtf(pow((int)x - (int)halo_x, 2) + pow((int)y - (int)halo_y, 2));
+            if (distance_to_halo < halo_radius) {
                 uint32_t index = WINDOW_WIDTH * y + x;
                 uint32_t color = buffer[index];
                 uint32_t r = (color >> 16) & 0xff;
                 uint32_t g = (color >> 8) & 0xff;
                 uint32_t b = color & 0xff;
-                float factor = SUN_HALO_RADIUS / (distance_to_sun + 1);
+                float factor = halo_radius / (distance_to_halo + 1);
                 r = MIN(r + 40 * factor, 255);
                 g = MIN(g + 20 * factor, 255);
                 b = MIN(b + 20 * factor, 255);
