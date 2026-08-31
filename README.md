@@ -1,5 +1,7 @@
 # Earthrise
 
+This is my submission for the Briançon Code Club 2026 game jam (demo edition). The video is [here](https://www.youtube.com/watch?v=YWMz2ZUxG3I).
+
 ## Build
 
 Requirements:
@@ -33,3 +35,11 @@ Build:
 Run:
 
     ./earthrise
+
+# Copyright notice
+
+Music was sampled from the film *2001: A Space Odyssey*. (all rights reserved and whatnot)
+
+# License
+
+All code is distributed under the AGPL v3 license. See [LICENSE.txt](./LICENSE.txt).
