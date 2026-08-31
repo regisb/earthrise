@@ -1,6 +1,8 @@
 # Earthrise
 
-This is my submission for the Briançon Code Club 2026 game jam (demo edition). The video is [here](https://www.youtube.com/watch?v=YWMz2ZUxG3I).
+This is my submission for the Briançon Code Club 2026 game jam (demo edition).
+
+[![Youtube video](./video.png)](https://www.youtube.com/watch?v=YWMz2ZUxG3I)
 
 ## Build
 
