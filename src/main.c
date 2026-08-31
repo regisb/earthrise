@@ -112,7 +112,7 @@ int main() {
     float speed = 1.0;  // note that the speed can be negative
 
     // Init window
-    struct mfb_window* window = mfb_open_ex("earthrise", WINDOW_WIDTH, WINDOW_HEIGHT, MFB_WF_RESIZABLE | MFB_WF_FULLSCREEN);
+    struct mfb_window* window = mfb_open_ex("earthrise", WINDOW_WIDTH, WINDOW_HEIGHT, MFB_WF_BORDERLESS);
     if (!window) {
         log_error("Can't create window");
         return 1;
@@ -127,7 +127,7 @@ int main() {
     }
     ma_sound soundtrack;
     ma_sound_init_from_file(&audio_engine, "../src/2001.mp3", MA_SOUND_FLAG_STREAM, NULL, NULL, &soundtrack);
-    ma_sound_set_fade_start_in_milliseconds(&soundtrack, 0, 1, 2000, 0);
+    ma_sound_set_fade_start_in_milliseconds(&soundtrack, 0, 1, 5000, 0);
     ma_sound_start(&soundtrack);
 
     uint32_t buffer[WINDOW_WIDTH * WINDOW_HEIGHT] = {0};
