@@ -142,31 +142,47 @@ int main() {
         const uint8_t* key_buffer = mfb_get_key_buffer(window);
 
         // TODO this should really be part of update()
+        bool restart_soundtrack = false;
         if (key_buffer[MFB_KB_KEY_P]) {
             speed = 0;  // pause
+            restart_soundtrack = true;
             printf("game paused (speed=0)\n");
         }
         if (key_buffer[MFB_KB_KEY_1] || key_buffer[MFB_KB_KEY_N]) {
             speed = 1;
+            restart_soundtrack = true;
             printf("game speed reset (speed=1)\n");
         }
         if (key_buffer[MFB_KB_KEY_DOWN]) {
             speed -= 0.1;
+            restart_soundtrack = true;
             printf("game speed decreased: %.1f\n", speed);
         } else if (key_buffer[MFB_KB_KEY_UP]) {
             speed += 0.1;
+            restart_soundtrack = true;
             printf("game speed increased: %.1f\n", speed);
         }
         if (key_buffer[MFB_KB_KEY_RIGHT]) {
             // fast-forward
             delta_t += 1;
+            restart_soundtrack = true;
         } else if (key_buffer[MFB_KB_KEY_LEFT]) {
             // rewind
             delta_t -= 1;
+            restart_soundtrack = true;
         }
 
         // Update game state
         update(&state, delta_t * speed);
+
+        // Check soundtrack
+        if (restart_soundtrack) {
+            ma_sound_stop(&soundtrack);
+            ma_sound_seek_to_second(&soundtrack, state.t);
+            if (speed > 0) {
+                ma_sound_start(&soundtrack);
+            }
+        }
 
         // Draw
         draw(&state, buffer);
@@ -193,6 +209,7 @@ int main() {
     if (state.perlin_noise) {
         free(state.perlin_noise);
     }
+    ma_engine_uninit(&audio_engine);
     return 0;
 }
 
@@ -247,6 +264,7 @@ void update(struct GameState* state, double delta_t) {
     // printf("FPS: %.2f\n", (1 / delta_t));
     // global state
     state->t += delta_t;
+    if (state->t < 0) state->t = 0;
 
     // starfield
 
