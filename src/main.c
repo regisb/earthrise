@@ -7,7 +7,6 @@
 
 #include "MiniFB_enums.h"
 #include "MiniFB_macros.h"
-#define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"
 
 #define FPS 30
@@ -128,6 +127,7 @@ int main() {
     }
     ma_sound soundtrack;
     ma_sound_init_from_file(&audio_engine, "../src/2001.mp3", MA_SOUND_FLAG_STREAM, NULL, NULL, &soundtrack);
+    ma_sound_set_fade_start_in_milliseconds(&soundtrack, 0, 1, 2000, 0);
     ma_sound_start(&soundtrack);
 
     uint32_t buffer[WINDOW_WIDTH * WINDOW_HEIGHT] = {0};
@@ -169,6 +169,11 @@ int main() {
         } else if (key_buffer[MFB_KB_KEY_LEFT]) {
             // rewind
             delta_t -= 1;
+            restart_soundtrack = true;
+        }
+        if (key_buffer[MFB_KB_KEY_R]) {
+            // restart
+            delta_t = -state.t;
             restart_soundtrack = true;
         }
 
@@ -263,8 +268,11 @@ void init(struct GameState* state) {
 void update(struct GameState* state, double delta_t) {
     // printf("FPS: %.2f\n", (1 / delta_t));
     // global state
+    if (state->t + delta_t < 0) {
+        // don't rewind too much
+        delta_t = -state->t;
+    }
     state->t += delta_t;
-    if (state->t < 0) state->t = 0;
 
     // starfield
 

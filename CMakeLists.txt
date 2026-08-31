@@ -7,13 +7,12 @@ project(earthrise C CXX) # indique les langages utilisés : C et C++
 
 set(CMAKE_C_STANDARD 11)
 
-# Inclusion de minifb comme sous-projet
+# Include minifb as sub-project
 add_subdirectory(deps/minifb)
 
-
-# Exécutable (démo)
-add_executable(earthrise src/main.c)
+# Executable (demo)
+add_executable(earthrise src/main.c src/miniaudio.c)
 target_link_libraries(earthrise minifb m pthread dl)
 
-# Indiquer où trouver les headers
+# Where to find headers
 target_include_directories(earthrise PRIVATE src)
