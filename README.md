@@ -1,8 +1,13 @@
 # Earthrise
 
-This is my submission for the Briançon Code Club 2026 game jam (demo edition).
+This is my submission for the Briançon Code Club 2026 game jam (demo party).
 
 [![Youtube video](./video.png)](https://www.youtube.com/watch?v=YWMz2ZUxG3I)
+
+Here are contributions from fellow programmers @Jehadel and @AsuTale:
+
+- https://github.com/Jehadel/cube
+- https://github.com/AsuTale/gravity_demo
 
 ## Build
 
